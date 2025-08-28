@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Primer Parcial Ariel Soria</title>
+    <link rel='stylesheet' href='https://code.jquery.com/ui/1.11.1/themes/smoothness/jquery-ui.css'>
+    <script src='https://code.jquery.com/jquery-1.12.4.js'></script>
+    <script src='https://code.jquery.com/ui/1.12.1/jquery-ui.js'></script>
+    <script>
+
+        // api rest
+        const url = 'https://jsonplaceholder.typicode.com/photos'
+
+        window.onload = function () {
+            $('#popUp').hide()
+            getObjects() // oculta dialogo modal + cargar datos
+        }
+
+        // promesas 
+
+        // get
+        function loadObjects() {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                request.open('GET', url)
+                request.responseType = 'json'
+                request.onload = function () {
+                    if (request.status == 200) {
+                        resolve(request.response)
+                    } else {
+                        reject(Error(request.statusText))
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'))
+                }
+                request.send()
+            })
+        }
+
+        // post
+        function addObject() {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest();
+                request.open('POST', url);
+                request.setRequestHeader('Content-Type', 'application/json');
+                var object = JSON.stringify({
+                    'title': document.getElementById('title').value,
+                    'url': document.getElementById('url').value,
+                    'thumbnailUrl': document.getElementById('thumbnailUrl').value
+                });
+                request.onload = function () {
+                    if (request.status == 201) {
+                        resolve(request.response);
+                    } else {
+                        reject(Error(request.statusText));
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'));
+                }
+                request.send(object);
+            });
+        }
+
+        // delete
+        function removeObject(id) {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest();
+                request.open('DELETE', url + '/' + id);
+                request.onload = function () {
+                    if (request.status == 200) {
+                        resolve(request.response);
+                    } else {
+                        reject(Error(request.statusText));
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'));
+                }
+                request.send();
+            });
+        }
+
+        // patch
+        function modifyObject() {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest();
+                request.open('PATCH', url + '/' + document.getElementsByName('id2')[0].value);
+                request.setRequestHeader('Content-Type', 'application/json');
+                var object = JSON.stringify({
+                    'title': document.getElementsByName('title2')[0].value,
+                    'url': document.getElementsByName('url2')[0].value,
+                    'thumbnailUrl': document.getElementsByName('thumbnailUrl2')[0].value
+                });
+                request.onload = function () {
+                    if (request.status == 200) {
+                        resolve(request.response);
+                    } else {
+                        reject(Error(request.statusText));
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'));
+                }
+                request.send(object);
+            });
+        }
+
+        // funciones que consumen promesas 
+
+        // trae datos (y cuantos)
+        function getObjects() {
+            loadObjects().then(response => {
+                var tbody = document.querySelector('tbody');
+                tbody.innerHTML = '';
+                response.slice(0, 50).forEach(object => { 
+                    insertTr(object);
+                });
+            }).catch(reason => {
+                console.error(reason);
+            });
+        }
+
+        //guarda objeto
+        function saveObject() {
+            if (document.getElementById('title').value.trim() !== '' &&
+                document.getElementById('url').value.trim() !== '' &&
+                document.getElementById('thumbnailUrl').value.trim() !== '') {
+                addObject().then((response) => {
+                    var object = JSON.parse(response);
+                    insertTr(object);
+                }).catch(reason => {
+                    console.error(reason);
+                });
+            }
+        }
+
+        //borra objeto
+        function deleteObject(object) {
+            removeObject(object.id).then(() => {
+                var rows = document.querySelectorAll('tr');
+                rows.forEach(row => {
+                    if (parseInt(row.getAttribute('id')) === parseInt(object.id)) {
+                        row.remove();
+                        clearInputs();
+                    }
+                });
+            }).catch(reason => {
+                console.error(reason);
+            });
+        }
+
+        // modifica objeto
+        function updateObject() {
+            if (document.getElementsByName('title2')[0].value.trim() !== '' &&
+                document.getElementsByName('url2')[0].value.trim() !== '' &&
+                document.getElementsByName('thumbnailUrl2')[0].value.trim() !== '') {
+                modifyObject().then(() => {
+                    var rows = document.querySelectorAll('tr');
+                    rows.forEach(row => {
+                        if (row.getAttribute('id') === document.getElementsByName('id2')[0].value) {
+                            row.childNodes[1].innerHTML = document.getElementsByName('title2')[0].value;
+                            row.childNodes[2].innerHTML = document.getElementsByName('url2')[0].value;
+                            row.childNodes[3].innerHTML = document.getElementsByName('thumbnailUrl2')[0].value;
+                            var objStr = JSON.stringify({
+                                'id': document.getElementsByName('id2')[0].value,
+                                'title': document.getElementsByName('title2')[0].value,
+                                'url': document.getElementsByName('url2')[0].value,
+                                'thumbnailUrl': document.getElementsByName('thumbnailUrl2')[0].value
+                            });
+                            row.childNodes[4].innerHTML = `<button onclick='viewObject(${objStr})'>VIEW</button>`;
+                            row.childNodes[5].innerHTML = `<button onclick='deleteObject(${objStr})'>DELETE</button>`;
+                        }
+                    });
+                    $('#popUp').dialog('close');
+                    clearInputs();
+                }).catch(reason => {
+                    console.error(reason);
+                });
+            }
+        }
+
+        // funciones de agregado 
+        function insertTr(object) {
+            var tbody = document.querySelector('tbody');
+            var row = tbody.insertRow();
+            row.setAttribute('id', object.id);
+            var idCell = row.insertCell(); idCell.innerHTML = object.id;
+            var titleCell = row.insertCell(); titleCell.innerHTML = object.title;
+            var urlCell = row.insertCell(); urlCell.innerHTML = object.url;
+            var thumbCell = row.insertCell(); thumbCell.innerHTML = object.thumbnailUrl;
+            var objStr = JSON.stringify({ 'id': object.id, 'title': object.title, 'url': object.url, 'thumbnailUrl': object.thumbnailUrl });
+            var viewCell = row.insertCell(); viewCell.innerHTML = `<button onclick='viewObject(${objStr})'>VIEW</button>`;
+            var delCell = row.insertCell(); delCell.innerHTML = `<button onclick='deleteObject(${objStr})'>DELETE</button>`;
+            clearInputs();
+        }
+
+        function viewObject(object) {
+            document.getElementsByName('id2')[0].value = object.id;
+            document.getElementsByName('title2')[0].value = object.title;
+            document.getElementsByName('url2')[0].value = object.url;
+            document.getElementsByName('thumbnailUrl2')[0].value = object.thumbnailUrl;
+            $('#popUp').dialog({
+                closeText: ''
+            }).css('font-size', '15px');
+        }
+
+        function clearInputs() {
+            document.getElementById('title').value = '';
+            document.getElementById('url').value = '';
+            document.getElementById('thumbnailUrl').value = '';
+            document.getElementById('title').focus();
+        }
+    </script>
+</head>
+<body>
+    <table style='border: 5px solid'>
+        <thead>
+            <tr>
+                <th>id</th>
+                <th>title</th>
+                <th>url</th>
+                <th>thumbnailUrl</th>
+                <th colspan="2"></th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot>
+            <tr>
+                <td></td>
+                <td><input id='title'/></td>
+                <td><input id='url'/></td>
+                <td><input id='thumbnailUrl'/></td>
+                <td colspan="2" style="text-align:center"><button onclick='saveObject()'>ADD</button></td>
+            </tr>
+        </tfoot>
+    </table>
+    <div id='popUp' style="overflow-x:hidden;">
+    <table>
+        <tr>
+            <td><label for='id2' style='font-weight:bold'>ID</label></td>
+            <td><input name='id2' readonly/></td>
+        </tr>
+        <tr>
+            <td><label for='title2' style='font-weight:bold'>TITLE</label></td>
+            <td><input name='title2'/></td>
+        </tr>
+        <tr>
+            <td><label for='url2' style='font-weight:bold'>URL</label></td>
+            <td><input name='url2'/></td>
+        </tr>
+        <tr>
+            <td><label for='thumbnailUrl2' style='font-weight:bold'>THUMBNAILURL</label></td>
+            <td><input name='thumbnailUrl2'/></td>
+        </tr>
+        <tr>
+            <td colspan="2" style="text-align:center">
+                <button onclick='updateObject()'>UPDATE</button>
+            </td>
+        </tr>
+    </table>
+</div>
